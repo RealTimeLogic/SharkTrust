@@ -164,8 +164,10 @@ dependencies and restart DNS.
 Obtain a trusted Linux x86-64 Mako release archive containing `mako` and its
 matching `mako.zip` at the archive root. You need BAS 6375 or newer and current
 resources with the ACME engine and ARI APIs; the version number alone is not
-sufficient. The installer checks the required APIs without starting listeners
-or making certificate requests.
+sufficient. When building Mako from source, compile BAS with
+`BA_ENABLE_TLS_TOOLS=1` so the portal can export the certificate and private
+key in the binary format used by SharkSSL clients. The installer verifies
+that export with a temporary in-memory key and certificate before deployment.
 
 No runtime download URL is selected by default. Supply either a controller-local
 tar.gz archive or an HTTPS release URL, together with its SHA-256 digest. Obtain
