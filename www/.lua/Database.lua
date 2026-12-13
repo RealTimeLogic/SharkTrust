@@ -75,7 +75,7 @@ function M.open(home,profile,admin,done)
       return value
    end
    local version=home:stat"data/portal.sqlite.db" and tonumber(read("PRAGMA user_version")[1].user_version) or 0
-   assert(version==0 or version==1,"Unsupported SharkTrust database version")
+   assert(version==0 or version==1 or version==2,"Unsupported SharkTrust database version")
    local legacy=version==0 and readLegacy(home)
    local legacyAdmin
    if version==0 and not admin and home:stat"data/admin.json" then
@@ -106,7 +106,7 @@ function M.open(home,profile,admin,done)
          if not ok then
             local rolled=conn:rollback"IMMEDIATE"
             if not rolled then api.ready=false end
-            trace("SharkTrust: database transaction failed")
+            tracep(false,0,"SharkTrust: Database transaction failed")
          end
          complete(callback,ok,value)
       end)
@@ -140,10 +140,11 @@ function M.open(home,profile,admin,done)
    function api.zone(zkey)
       local zone=read("SELECT * FROM zones WHERE zkey="..quote(zkey))[1]
       if not zone then return end
-      zone.rtime=tonumber(zone.rtime) zone.devices={} zone.certs={}
-      for _,d in ipairs(read("SELECT d.name,d.dkey,c.expires FROM devices d LEFT JOIN certificates c ON c.dkey=d.dkey AND c.profile="..
+      zone.rtime=tonumber(zone.rtime) zone.devices={} zone.certs={} zone.archived={}
+      for _,d in ipairs(read("SELECT d.name,d.dkey,d.archived,c.expires FROM devices d LEFT JOIN certificates c ON c.dkey=d.dkey AND c.profile="..
          quote(profile).." WHERE d.zkey="..quote(zkey))) do
          zone.devices[d.name]=d.dkey zone.certs[d.name]=d.expires or 0
+         zone.archived[d.name]=tonumber(d.archived)==1
       end
       zone.sso=zone.sso and ba.json.decode(zone.sso)
       return zone
@@ -153,12 +154,14 @@ function M.open(home,profile,admin,done)
       if value then value.atime=tonumber(value.atime) end
       return value
    end
-   function api.wan(zkey)
-      local result={}
-      for _,d in ipairs(read("SELECT name,ip,wan FROM devices WHERE zkey="..quote(zkey))) do
+   function api.wan(zkey,includeArchived)
+      local result,archived={},{}
+      local filter=includeArchived and "" or " AND archived=0"
+      for _,d in ipairs(read("SELECT name,ip,wan,archived FROM devices WHERE zkey="..quote(zkey)..filter)) do
          result[d.wan]=result[d.wan] or {} result[d.wan][d.name]=d.ip
+         if tonumber(d.archived)==1 then archived[d.name]=true end
       end
-      return result
+      return result,archived
    end
    function api.createZone(name,uname,ha1,callback)
       api.write(function(c)
@@ -169,7 +172,7 @@ function M.open(home,profile,admin,done)
       end,callback)
    end
    function api.dns(zkey)
-      return read("SELECT name,ip,wan,dns FROM devices WHERE zkey="..quote(zkey).." ORDER BY name")
+      return read("SELECT name,ip,wan,dns FROM devices WHERE archived=0 AND zkey="..quote(zkey).." ORDER BY name")
    end
    function api.updateZone(zkey,field,value,callback)
       assert(field=="ha1" or field=="sso")
@@ -187,16 +190,24 @@ function M.open(home,profile,admin,done)
          end
          assert(#name<=63 and #name+1+#zone.zname<=253,"Device name too long")
          local dkey=hex(10)
-         exec(c,"INSERT INTO devices VALUES("..quote(dkey)..","..quote(zkey)..","..quote(name)..","..
+         exec(c,"INSERT INTO devices(dkey,zkey,name,ip,wan,dns,info,atime) VALUES("..quote(dkey)..","..quote(zkey)..","..quote(name)..","..
             quote(device.ip)..","..quote(device.wan)..","..quote(device.dns)..","..quote(device.info or "")..","..os.time()..")")
          return {dkey=dkey,name=name}
       end,callback)
    end
-   function api.address(zkey,dkey,ip,wan,dns,callback)
+   function api.archive(zkey,dkey,callback)
+      api.write(function(c)
+         assert(exec(c,"UPDATE devices SET archived=1 WHERE dkey="..quote(dkey).." AND zkey="..quote(zkey))==1)
+      end,callback)
+   end
+   -- A GetDN check-in carries no address. Keep the current values in that case.
+   function api.checkIn(zkey,dkey,ip,wan,dns,callback)
       api.write(function(c)
          local old=assert(one(c,"SELECT * FROM devices WHERE dkey="..quote(dkey).." AND zkey="..quote(zkey)),"Device not found")
-         exec(c,"UPDATE devices SET ip="..quote(ip)..",wan="..quote(wan)..",dns="..quote(dns)..",atime="..os.time().." WHERE dkey="..quote(dkey))
-         return {name=old.name,changed=old.ip~=ip or old.wan~=wan or old.dns~=dns}
+         local fields=ip and "ip="..quote(ip)..",wan="..quote(wan)..",dns="..quote(dns).."," or ""
+         exec(c,"UPDATE devices SET "..fields.."archived=0,atime="..os.time().." WHERE dkey="..quote(dkey))
+         return {name=old.name,restored=tonumber(old.archived)==1,
+            changed=ip and (old.ip~=ip or old.wan~=wan or old.dns~=dns)}
       end,callback)
    end
    function api.certificate(dkey,expires,callback)
@@ -270,7 +281,10 @@ function M.open(home,profile,admin,done)
             end
             for _,c in ipairs(legacy.certs) do exec(conn,"INSERT INTO certificates VALUES("..quote(profile)..","..quote(c.key)..","..quote(c.expires)..")") end
             exec(conn,"INSERT INTO meta VALUES('migration',"..quote(json{time=os.time(),zones=#legacy.zones,devices=#legacy.devices,profile=profile})..")")
-            exec(conn,"PRAGMA user_version=1")
+         end
+         if version<2 then
+            exec(conn,"ALTER TABLE devices ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+            exec(conn,"PRAGMA user_version=2")
          end
          local value=admin or legacyAdmin
          if value then exec(conn,"INSERT OR REPLACE INTO meta VALUES('administrator',"..quote(json(value))..")") end

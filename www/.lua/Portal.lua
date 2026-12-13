@@ -46,12 +46,15 @@ function M.install(app)
       local config=zone.sso
       config.redirect_uri="https://"..host.."/sso"
       local ok,value=pcall(MicrosoftSSO.init,config,{
-         log=function() app.log(true,"Microsoft Entra sign-in requires attention for %s",host) end,
+         context=app.logContext,
+         log=function(message) app.log(true,"SSO %s: %s",host,message) end,
          notify=function(event)
-            app.log(true,"Microsoft Entra credential status for %s: %s",host,event.kind)
+            local msg=event.message..(event.expires and " Expiration: "..event.expires or "")
+            app.log(true,"SSO %s: %s",host,msg)
             ba.thread.run(function()
-               require"log".sendmail{to=zone.uname,subject="SharkTrust Microsoft Entra credential",
+               local sent=require"log".sendmail{to=zone.uname,subject="SharkTrust Microsoft Entra credential",
                   body=event.message.."\nZone: "..host}
+               if not sent then app.log(true,"SSO notification email failed for %s: %s",host,msg) end
             end)
          end})
       if not ok then return nil,"Single sign-on configuration is invalid" end

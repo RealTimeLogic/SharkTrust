@@ -1,7 +1,7 @@
 <?lsp
 local zname=app.host(request)
 if request:method() == "POST" and request:data"terminate" == "yes" then
-  app.deleteZone(zname,app.writeRedirect(response,app.serverAddr()))
+  app.deleteZone(zname,app.writeRedirect(response,app.serverAddr()),log)
   return
 end
 ?>

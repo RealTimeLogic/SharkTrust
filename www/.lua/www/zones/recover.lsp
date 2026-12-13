@@ -8,6 +8,7 @@ if data.state=="request" then
    session.recovery={zone=page.zkey,code=code,expires=os.time()+600,attempts=0}
    if type(data.email)=="string" and app.trim(data.email):lower()==zone.uname:lower() then
       local address,peer,zname=zone.uname,app.peername(request),page.zname
+      log(false,"Password reset request for zone %s and user %s",zname,address)
       ba.thread.run(function()
          require"log".sendmail{subject="Password reset for "..zname,to=address,
             body=string.format("A password reset was requested from %s. Ignore this email if you did not request it.\n\nSecurity code: %s\n\nThis code expires in ten minutes.",peer,code)}

@@ -6,6 +6,17 @@ local TX_LIFETIME={mins=10}
 local CLOCK_SKEW={mins=2}
 local secretCodes={ [7000215]="credential-invalid", [7000222]="credential-expired" }
 
+-- Log known provider error names only. Callback fields can contain arbitrary text.
+local providerErrors={
+   access_denied=true,invalid_request=true,invalid_client=true,invalid_grant=true,
+   invalid_scope=true,unauthorized_client=true,unsupported_grant_type=true,
+   unsupported_response_type=true,server_error=true,temporarily_unavailable=true,
+   interaction_required=true,login_required=true,consent_required=true
+}
+local function errorName(value)
+   return providerErrors[value] and value or "invalid_response"
+end
+
 local function defaultLog(...) trace("SSO:",fmt(...)) end
 local function newHttp() return require"httpm".create{trusted=true} end
 local function random() return ba.b64urlencode(ba.rndbs(32)) end
@@ -26,8 +37,8 @@ end
 local function notify(self,event,context)
    if not self.notify then return end
    if context then event.message=event.message..context end
-   local ok,err=pcall(self.notify,event)
-   if not ok then self.log("Notification callback failed: %s%s",tostring(err),context or "") end
+   local ok=pcall(self.notify,event)
+   if not ok then self.log("Notification callback failed%s",context or "") end
 end
 
 local function notifyCredentialError(self,codes,context)
@@ -215,7 +226,7 @@ local function completeLogin(self,cmd)
    if not tx then return nil,session end
    local providerError=cmd:data"error"
    if providerError then
-      log("Microsoft sign-in returned: %s",tostring(providerError))
+      log("Microsoft sign-in returned: %s",errorName(providerError))
       return nil,"Microsoft sign-in was not completed"
    end
    local code=cmd:data"code"
@@ -232,9 +243,9 @@ local function completeLogin(self,cmd)
    if status ~= 200 or not rsp or type(rsp.id_token) ~= "string" then
       local codes=rsp and rsp.error_codes
       notifyCredentialError(self,codes,context)
-      log("Token exchange failed: status=%s error=%s code=%s",tostring(status),
-               tostring(rsp and rsp.error or "invalid_response"),
-               tostring(codes and codes[1] or "none"))
+      local errorCode=type(codes)=="table" and tonumber(codes[1])
+      log("Token exchange failed: status=%s error=%s code=%s",tonumber(status) or "unknown",
+          errorName(rsp and rsp.error),errorCode or "none")
       local recovery
       if hasCode(codes,7000215) or hasCode(codes,7000222) then recovery=setRecovery(session) end
       return nil,"Microsoft Entra could not complete sign-in",codes,recovery
@@ -250,11 +261,11 @@ local function completeLogin(self,cmd)
       self.alerted={}
       self.notified={}
       local completed=false
-      local function saved(ok,err)
+      local function saved(ok)
          if completed then return end
          completed=true
          if not ok then
-            log("Credential persistence callback failed: %s",tostring(err))
+            log("Credential persistence callback failed")
             notify(self,{kind="credential-update-failed",expires=tx.candidate.expires,
                          message="The new client secret works, but the application could not persist it."},context)
          else

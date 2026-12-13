@@ -8,22 +8,33 @@ local session=app.sensitiveSession(request,zkey)
 local destination=page.zkey and (purpose=="cgen" and "/cgen" or "/settings") or "/zone?name="..zone.zname
 local message
 if request:method()=="POST" then
+   local actor=session.name or "administrator"
+   local description=app.sensitive.purpose(purpose).description
    if request:data"action"=="send" then
       local challenge=app.sensitive.begin(session,purpose)
       if challenge then
          local address,code,name=zone.uname,challenge.code,zone.zname
+         local clientLog=log
          local finish=app.deferred(response,"/verify?purpose="..purpose.."&zone="..zone.zname)
          ba.thread.run(function()
             local ok=require"log".sendmail{to=address,subject="SharkTrust sensitive access: "..name,
                body="Security code: "..code.."\n\nThis code expires in ten minutes. Ignore it if you did not request access."}
-            if not ok then session.sensitiveAction.challenge=nil end
+            if ok then
+               clientLog(false,"Sent verification request to %s for zone %s by %s",description,name,actor)
+            else
+               session.sensitiveAction.challenge=nil
+               clientLog(true,"Verification email delivery failed for %s in zone %s",description,name)
+            end
             finish(ok and 303 or 503,ok and nil or {error="Unable to send verification email"})
          end)
          return
       end
       message="Please wait before requesting another code. At most five requests are allowed per hour in this session."
    elseif request:data"action"=="verify" then
-      if app.sensitive.verify(session,purpose,request:data"code") then return response:sendredirect(destination) end
+      if app.sensitive.verify(session,purpose,request:data"code") then
+         log(false,"Verified request to %s for zone %s by %s",description,zone.zname,actor)
+         return response:sendredirect(destination)
+      end
       message="The code is invalid or expired. Five failed attempts require a new code."
    end
 end

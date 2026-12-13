@@ -9,8 +9,8 @@ local device=dkey and app.rwDeviceT(dkey)
 if not device then return response:senderror(404) end
 local auth=app.authorized(request,zkey)
 -- Public discovery is restricted to devices at the browser's WAN address.
-if not auth and device.wan~=app.peername(request) then return response:senderror(404) end
+if not auth and (tonumber(device.archived)==1 or device.wan~=app.peername(request)) then return response:senderror(404) end
 response:setheader("Cache-Control","no-store")
-response:json{atime=device.atime,info=device.info,
+response:json{archived=tonumber(device.archived)==1,atime=device.atime,info=device.info,
    exptime=app.convertUTCTime(zone.certs[dname]),canrem=app.authorized(request,zkey,"operator") and true or false}
 ?>

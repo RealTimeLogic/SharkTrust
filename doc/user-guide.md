@@ -143,13 +143,19 @@ The device web server still needs its own authentication and access rules.
 Expand **Details** to see the last address/certificate contact, certificate
 expiration, and device description. These values describe portal records, not
 a continuous health check or proof that the device installed the latest certificate.
-An operator or administrator can select **Remove device** and confirm removal.
+Operators and administrators have two options in **Details**.
 
-Removal deletes the registration, DNS entry, and stored certificate material,
-and invalidates the device credential. It does not revoke a certificate already
-issued by the CA or erase a downloaded key from a device. A client still holding
-the zone credential can register again. Decommission the device or remove its
-enrollment credential when appropriate.
+- **Archive until reconnect** removes the device from local discovery and DNS
+  and pauses certificate renewal. The portal retains the name, device key and
+  certificate files. The next valid `GetDN`, `SetIpAddress` or `GetCertificate`
+  request with the original zone and device keys restores the same registration
+  automatically. An online device can return immediately.
+- **Delete permanently** removes the registration, DNS entry and stored
+  certificate material, and invalidates the device key. Use this if the device
+  is retired or its key may be compromised. A client that still has the zone
+  key can enroll afresh.
+
+Neither action revokes an issued certificate or erases keys on the device.
 
 ### Clean up inactive devices
 
@@ -159,8 +165,8 @@ enter a whole number of days from 1 to 36500 (initially 90), and select
 
 A preview expires after five minutes. Removal rechecks activity and retains
 devices that contacted the portal after the preview. An old preview or expired
-session requires a fresh preview. Cleanup has the same credential and
-certificate effects as individual removal.
+session requires a fresh preview. Cleanup permanently deletes the selected registrations, including
+any archived devices in the confirmed list.
 
 ## Add users and assign roles
 

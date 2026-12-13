@@ -24,7 +24,7 @@ local function cmsfunc(_ENV,relpath,zname,zkey)
       page={title="No Zone",zname=zname}
       path=".lua/www/zones/no-zone.lsp"
    end
-   page.lsp=parseLspPage(path)
+   page.lsp=parseLspPage(path,log)
    templatePage(_ENV,path,io,page,app)
    return true
 end

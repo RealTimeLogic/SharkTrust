@@ -1,5 +1,5 @@
 <?lsp
-local wanT = app.rwWanT(page.zkey) or {}
+local wanT,archived = app.rwWanT(page.zkey,true)
 if next(wanT) then
    _emit'<h2>All Registered Devices</h2>'
 else
@@ -18,7 +18,7 @@ for wip, wanT in pairs(wanT) do
    local zname=page.zname
    for dname,ip in pairs(wanT) do
       _emit('<tr><td class="name">',dname,
-                     '</td><td>',ip,
+                     '</td><td>',ip,archived[dname] and ' (Archived)' or '',
                      '</td><td><button type="button" class="info" aria-label="Show device details" aria-expanded="false"><span class="arrow darrow"></span></button></td></tr>')
    end
 ?>

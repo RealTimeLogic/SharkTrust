@@ -5,5 +5,6 @@ function M.finish(state,name,ok)
    if ok then state[name]=nil return end
    local count=math.min((state[name] and state[name].attempt or 0)+1,#delays)
    state[name]={attempt=count,at=os.time()+delays[count]}
+   return delays[count]
 end
 return M

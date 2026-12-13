@@ -6,6 +6,7 @@ local rw=require"rwfile"
 local fmt=string.format
 local sbyte=string.byte
 
+local ClientLog=io:dofile(".lua/ClientLog.lua")
 local Certificates=io:dofile(".lua/Certificates.lua")
 local closing=false
 local adminRevision=ba.b64urlencode(ba.rndbs(32))
@@ -47,7 +48,7 @@ local function rZonesT() return db.zones() end
 local rcZonesT=rZonesT
 local function rwZoneT(zkey) return db.zone(zkey) end
 local function rwDeviceT(dkey) return db.device(dkey) end
-local function rwWanT(zkey) return db.wan(zkey) end
+local function rwWanT(zkey,includeArchived) return db.wan(zkey,includeArchived) end
 local function rDevCert(dkey) return store.read(dkey,true) end
 local function wDevCert(dkey,key,cert) return store.write(dkey,key,cert,true) end
 local function rmDevice(dkey) store.remove(dkey,true) end
@@ -235,12 +236,19 @@ local function peername(cmd)
 end
 
 
+-- Capture only the two addresses before a response or socket is handed off.
+local function clientLogger(cmd,ip)
+   local context=ClientLog.context(cmd:peername())
+   if ip then ClientLog.device(context,nil,ip) end
+   return ClientLog.logger(log,context)
+end
+
 -- Execute command 'cmd' in /usr/sbin/ with 'args'
-local function execsbin(cmd,args)
+local function execsbin(cmd,args,clientLog)
    cmd=fmt("/usr/sbin/%s %s",cmd,args)
    local resp,ecode,detail=baexec(cmd)
    if ecode ~= 0 then
-      log(true,"exec err %s for %s: %s",tostring(ecode),cmd,detail or resp or "")
+      (clientLog or log)(true,"Command %s failed: %s %s",cmd,tostring(ecode),detail or resp or "")
    end
    return ecode==0,resp
 end
@@ -336,13 +344,14 @@ end
 local updateZone
 local dnsDirty={}
 local dnsConfigPending=false
-local function reconfigureDNS()
-   local called,ok=pcall(function() updateNamedConf() return execsbin("rndc","reconfig") end)
+local function reconfigureDNS(clientLog)
+   local log=clientLog or log
+   local called,ok=pcall(function() updateNamedConf() return execsbin("rndc","reconfig",log) end)
    dnsConfigPending=not (called and ok)
    if dnsConfigPending then log(true,"DNS configuration reload pending") end
 end
 app.dnsConfigurationPending=function() return dnsConfigPending end
-local function dnsChallenge(zkey,zname)
+local function dnsChallenge(zkey,zname,clientLog)
    local challenge={type="dns-01"}
    local challengeName,challengeValue,waitTimer
    function challenge:present(context,resume)
@@ -352,7 +361,7 @@ local function dnsChallenge(zkey,zname)
       local values=zoneRecords[challengeName] or {}
       zoneRecords[challengeName]=values
       values[challengeValue]=true
-      local ok,err=updateZone(zkey,zname)
+      local ok,err=updateZone(zkey,zname,false,clientLog)
       if not ok then resume(nil,err) return end
       waitTimer=later(120000,function() waitTimer=nil resume(true) end)
    end
@@ -365,7 +374,7 @@ local function dnsChallenge(zkey,zname)
          if not next(values) then records[challengeName]=nil end
          if not next(records) then challenges[zkey]=nil end
          if rcZonesT()[zname]==zkey then
-            local ok,err=updateZone(zkey,zname)
+            local ok,err=updateZone(zkey,zname,false,clientLog)
             resume(ok,err)
             return
          end
@@ -403,7 +412,7 @@ local function portalCheck()
       if managed and certificates.due(name,cert) and Retry.ready(portalRetry,name) then
          portalBusy=true
          local zkey=rcZonesT()[name]
-         log(false,"Requesting portal certificate for %s via %s",name,zkey and "DNS-01" or "HTTP-01")
+         log(false,"%s certificate %s via %s",cert and "Updating" or "Creating",name,zkey and "DNS-01" or "HTTP-01")
          certificates.request(name,key,
             zkey and dnsChallenge(zkey,name),function(result,err)
             if result and portalDomains[name] then
@@ -414,8 +423,9 @@ local function portalCheck()
                   loadPortalCerts()
                else result=false end
             end
-            if not result and not closing then log(true,"Portal certificate %s: %s",name,tostring(err)) end
-            Retry.finish(portalRetry,name,result)
+            if not result and not closing then log(true,"Certificate request error '%s': %s",name,tostring(err)) end
+            local delay=Retry.finish(portalRetry,name,result)
+            if delay and not closing and err~="cancelled" then log(false,"Retrying portal certificate '%s' in %d seconds",name,delay) end
             portalBusy=false
          end)
          break -- Portal orders are serial; device DNS-01 orders overlap.
@@ -439,13 +449,14 @@ local portalTimer=ba.timer(portalCheck)
 portalTimer:set(30000)
 
 
-local function createZone(zname,uname,pwd,done)
+local function createZone(zname,uname,pwd,done,clientLog)
+   local log=clientLog or log
    if not app.validDomain(zname) then done(false,"Invalid domain name") return end
    db.createZone(zname,uname,ha1(uname,pwd),function(ok,zkey)
       if ok and not closing then
-         updateZone(zkey,zname,true)
+         updateZone(zkey,zname,true,log)
          refreshPortalDomains(true)
-         log(false,"New zone %s",zname)
+         log(false,"New zone %s by %s",zname,uname)
       end
       done(ok,zkey)
    end)
@@ -471,13 +482,14 @@ end
 
 -- Update the 'bind' database file containing all zones and tell
 -- 'bind' to reload DB.
-updateZone=function(zkey, zname, newZone)
+updateZone=function(zkey,zname,newZone,clientLog)
+   local log=clientLog or log
    if not rwZoneT(zkey) then return nil,"Zone removed" end
    local called,ok=pcall(function()
       bindzonedb(zkey,zname)
       -- A new zone must be in BIND's configuration before its first reload.
-      if newZone then reconfigureDNS() end
-      return execsbin("rndc","reload "..zname)
+      if newZone then reconfigureDNS(log) end
+      return execsbin("rndc","reload "..zname,log)
    end)
    if called and ok then dnsDirty[zname]=nil else dnsDirty[zname]=zkey end
    if not called or not ok then
@@ -488,7 +500,8 @@ updateZone=function(zkey, zname, newZone)
 end
 
 -- Database deletion revokes credentials before any filesystem cleanup.
-local function deleteZone(zname,done)
+local function deleteZone(zname,done,clientLog)
+   local log=clientLog or log
    local zkey=rcZonesT()[zname]
    if not zkey then done(false,"Zone not found") return end
    db.deleteZone(zkey,function(ok,devices)
@@ -502,30 +515,44 @@ local function deleteZone(zname,done)
          if app.ssoClose then app.ssoClose(zname) end
          dnsDirty[zname]=nil
          os.remove(bindPath(mkFullZname(zname)))
-         reconfigureDNS()
+         reconfigureDNS(log)
          refreshPortalDomains()
          log(false,"Removed zone %s",zname)
       end
       done(ok)
    end)
 end
-local function deleteDevices(zname,zkey,keys,cutoff,done)
+local function deleteDevices(zname,zkey,keys,cutoff,done,clientLog)
+   local log=clientLog or log
    db.deleteDevices(zkey,keys,cutoff,function(ok,devices)
       if ok and not closing then
          for _,device in ipairs(devices) do
             certificates.cancel(device.name.."."..zname)
             rmDevice(device.dkey)
          end
-         updateZone(zkey,zname)
-         log(false,"Removed %d devices from %s",#devices,zname)
+         updateZone(zkey,zname,false,log)
+         if not cutoff then
+            if #devices==1 then log(false,"Removed 1 device from zone %s",zname)
+            else log(false,"Removed %d devices from zone %s",#devices,zname) end
+         end
       end
       done(ok,ok and #devices or 0)
    end)
 end
-local function deleteDevice(zname,zkey,dname,dkey,done)
-   deleteDevices(zname,zkey,{dkey},nil,done)
+local function deleteDevice(zname,zkey,dname,dkey,done,clientLog)
+   deleteDevices(zname,zkey,{dkey},nil,done,clientLog)
 end
 app.deleteDevices=deleteDevices
+function app.archiveDevice(zname,zkey,dname,dkey,done,log)
+   db.archive(zkey,dkey,function(ok)
+      if ok and not closing then
+         certificates.cancel(dname.."."..zname)
+         updateZone(zkey,zname,false,log)
+         log(false,"Archived 1 device in zone %s",zname)
+      end
+      done(ok)
+   end)
+end
 
 -----------------------------------------------------------------------
 ----             Device Certificate Management                     ----
@@ -543,7 +570,8 @@ local function convertUTCTime(tm)
       if value~=0 then return value end
    end
 end
-local function updateCert(zkey,zname,dkey,dname,doneCB)
+local function updateCert(zkey,zname,dkey,dname,doneCB,clientLog)
+   local log=clientLog or log
    local fullName=fmt("%s.%s",dname,zname)
    if closing or settingsT.acme.disabled or certQueue[fullName] or
       activeDeviceOrders>=4 or not Retry.ready(certRetry,dkey) then doneCB(false) return end
@@ -551,8 +579,8 @@ local function updateCert(zkey,zname,dkey,dname,doneCB)
    if key and not certificates.due(fullName,cert) then doneCB(true) return end
    certQueue[fullName]=true
    activeDeviceOrders=activeDeviceOrders+1
-   local challenge=dnsChallenge(zkey,zname)
-   log(false,"Updating certificate %s",fullName)
+   local challenge=dnsChallenge(zkey,zname,clientLog)
+   log(false,"%s certificate %s",cert and "Updating" or "Creating",fullName)
    certificates.request(fullName,key,challenge,function(result,err)
       certQueue[fullName]=nil
       activeDeviceOrders=activeDeviceOrders-1
@@ -560,7 +588,7 @@ local function updateCert(zkey,zname,dkey,dname,doneCB)
       if result and not closing then
          local zoneT=rwZoneT(zkey)
          -- A deleted/re-registered name must never receive the former device's key.
-         if zoneT and zoneT.devices[dname]==dkey then
+         if zoneT and zoneT.devices[dname]==dkey and not zoneT.archived[dname] then
             local expiry=extractUTCTime(result.certificate)
             if type(expiry)=="string" then
                ok,err=wDevCert(dkey,result.privateKey,result.certificate)
@@ -573,8 +601,11 @@ local function updateCert(zkey,zname,dkey,dname,doneCB)
             else err="Invalid certificate returned by CA" end
          else err="Device removed during issuance" end
       end
-      if not ok and not closing then log(true,"Certificate request %s: %s",fullName,tostring(err)) end
-      Retry.finish(certRetry,dkey,ok)
+      if not ok and not closing then log(true,"Certificate request error '%s': %s",fullName,tostring(err)) end
+      local delay=Retry.finish(certRetry,dkey,ok)
+      if delay and not closing and err~="cancelled" and err~="Device removed during issuance" then
+         log(false,"Retrying device certificate '%s' in %d seconds",fullName,delay)
+      end
       doneCB(ok and true or false)
    end)
 end
@@ -587,7 +618,7 @@ local certUpdater=coroutine.create(function()
          if zoneT then
             for dname,dkey in pairs(zoneT.devices) do
                local current=rwZoneT(zkey)
-               if current and current.devices[dname]==dkey then
+               if current and current.devices[dname]==dkey and not current.archived[dname] then
                   local devT=rwDeviceT(dkey)
                   if devT then updateCert(zkey,zname,dkey,dname,function() end) end
                end
@@ -641,9 +672,12 @@ local function preprsp(cmd,code)
 end
 
 -- Send error response and return nil,ecode
-local function errorRsp(cmd,code,emsg)
+local function errorRsp(cmd,code,emsg,storedIp)
    if emsg then
-      log(true,"Device @ %s: ecode %d\t%s",peername(cmd),code,emsg)
+      -- Only authenticated zone commands supply diagnostics.
+      local ip=trimS(cmd:header"X-IpAddress")
+      local log=clientLogger(cmd,ipv4(ip) and ip or storedIp)
+      log(true,"Device request failed (code %d): %s",code,emsg)
    end
    local sock,data=preprsp(cmd,code)
    if sock then
@@ -672,10 +706,10 @@ local function lookupDev(cmd,hT,zoneT)
    return dkey, devT
 end
 
-local function getAndCheckIp(cmd,hT)
+local function getAndCheckIp(cmd,hT,storedIp)
    local ip=hT["X-IpAddress"]
-   if not ip then return errorRsp(cmd,RC.ClientError, "No X-IpAddress") end
-   if not ipv4(ip) then return errorRsp(cmd,RC.ClientError,"Invalid IP address") end
+   if not ip then return errorRsp(cmd,RC.ClientError,"No X-IpAddress",storedIp) end
+   if not ipv4(ip) then return errorRsp(cmd,RC.ClientError,"Invalid IP address",storedIp) end
    return ip
 end
 
@@ -698,40 +732,52 @@ local function cmdRegister(cmd,hT,zkey,zoneT)
       return errorRsp(cmd,RC.ClientError,"Invalid device name")
    end
    local wan,zname=peername(cmd),zoneT.zname
+   local log=clientLogger(cmd,ip)
    local device={name=name,ip=ip,wan=wan,dns=getDnsType(hT),info=(hT["X-Info"] or ""):sub(1,40)}
    local sock=ba.socket.req2sock(cmd)
    db.register(zkey,device,function(ok,result)
       if not ok or closing then sendBinary(sock,RC.ServerError) return end
-      updateZone(zkey,zname)
-      updateCert(zkey,zname,result.dkey,result.name,function() end)
-      log(false,"Registered %s.%s [device IP=%s; WAN IP=%s]",result.name,zname,ip,wan)
+      log(false,"Registered %s.%s",result.name,zname)
+      updateZone(zkey,zname,false,log)
+      updateCert(zkey,zname,result.dkey,result.name,function() end,log)
       sendBinary(sock,RC.Success,result.dkey..sh2n(2,#result.name)..result.name)
    end)
 end
-local function withAddress(cmd,hT,zkey,zoneT,done)
-   local dkey=lookupDev(cmd,hT,zoneT)
+local function checkIn(cmd,hT,zkey,zoneT,done,nameOnly)
+   local dkey,device=lookupDev(cmd,hT,zoneT)
    if not dkey then return end
-   local ip=getAndCheckIp(cmd,hT)
-   if not ip then return end
+   local ip
+   if not nameOnly then
+      ip=getAndCheckIp(cmd,hT,device.ip)
+      if not ip then return end
+   elseif tonumber(device.archived)==0 then
+      return done(ba.socket.req2sock(cmd),dkey,device.name,zoneT.zname)
+   end
+   local log=clientLogger(cmd,ip or device.ip)
    local wan,zname=peername(cmd),zoneT.zname
    local dns=getDnsType(hT)
    local sock=ba.socket.req2sock(cmd)
-   db.address(zkey,dkey,ip,wan,dns,function(ok,result)
+   db.checkIn(zkey,dkey,ip,wan,dns,function(ok,result)
       if not ok or closing then sendBinary(sock,RC.ServerError) return end
-      if result.changed then updateZone(zkey,zname) end
-      done(sock,dkey,result.name,zname)
+      if result.changed or result.restored then updateZone(zkey,zname,false,log) end
+      if result.restored then
+         log(false,"Restored 1 device in zone %s",zname)
+         updateCert(zkey,zname,dkey,result.name,function() end,log)
+      end
+      done(sock,dkey,result.name,zname,log)
    end)
 end
+local function sendName(sock,dkey,name,zname)
+   local dn=name.."."..zname
+   sendBinary(sock,RC.Success,sh2n(2,#dn)..dn)
+end
 local function cmdSetIpAddress(cmd,hT,zkey,zoneT)
-   withAddress(cmd,hT,zkey,zoneT,function(sock,dkey,name,zname)
-      local dn=name.."."..zname
-      sendBinary(sock,RC.Success,sh2n(2,#dn)..dn)
-   end)
+   checkIn(cmd,hT,zkey,zoneT,sendName)
 end
 local function cmdGetCertificate(cmd,hT,zkey,zoneT)
    local ct=hT["X-CertType"]
    if not ct then return errorRsp(cmd,RC.ClientError,"No X-CertType") end
-   withAddress(cmd,hT,zkey,zoneT,function(sock,dkey,dname,zname)
+   checkIn(cmd,hT,zkey,zoneT,function(sock,dkey,dname,zname,log)
       local key,cert=rDevCert(dkey)
       if not key or not cert then sendBinary(sock,RC.Processing) return end
       local secsLeft=math.max(0,Certificates.expires(cert)-os.time())
@@ -760,12 +806,7 @@ end
 
 
 local function cmdGetDN(cmd,hT,zkey,zoneT)
-   local dkey, devT = lookupDev(cmd,hT,zoneT)
-   if not dkey then return end
-   local dn=fmt("%s.%s",devT.name,zoneT.zname)
-   local sock,data=preprsp(cmd)
-   sock:write(data..sh2n(2,#dn)..dn)
-   sock:close()
+   checkIn(cmd,hT,zkey,zoneT,sendName,true)
 end
 
 
@@ -797,15 +838,18 @@ local function command(cmd)
    local zoneT = rwZoneT(zkey)
    if not zoneT then return errorRsp(cmd,RC.Forbidden) end
    local c=commandT[hT["X-Command"]]
-   if not c then return errorRsp(cmd,RC.ClientError,"Unknown X-Command") end
+   if not c then return errorRsp(cmd,RC.ClientError,"Unknown device command") end
    c(cmd,hT,zkey,zoneT)
 end
 
 -- The LSP page "/command.lsp" calls app.command
-local function msgh(emsg) log(true,"%s",debug.traceback(emsg)) return emsg end
 function app.command(cmd)
-   local ok, err = xpcall(command,msgh,cmd) -- trap any Lua error
-   if not ok then errorRsp(cmd,RC.ServerError,err) end
+   local log=clientLogger(cmd)
+   local function onError()
+      -- The exception text may include request data.
+      log(true,"%s",debug.traceback("SharkTrust internal request failure",2))
+   end
+   if not xpcall(command,onError,cmd) then errorRsp(cmd,RC.ServerError) end
 end
 
 -----------------------------------------------------------------------
@@ -834,6 +878,7 @@ local function delayedLoad()
    assert(execsbin("rndc","reconfig"),"Cannot reconfigure BIND")
    assert(execsbin("rndc","reload"),"Cannot reload BIND zones")
    refreshPortalDomains(true) -- Start
+   if settingsT.acme.disabled then log(false,"Portal ACME disabled for Windows test") end
    log(false, "Ready %s (%s)", os.date(),onPremises and "on premises" or "public")
 end
 -- Database startup below calls delayedLoad only after migration commits.
@@ -846,6 +891,10 @@ app.createZone = createZone
 app.deleteDevice=deleteDevice
 app.deleteZone = deleteZone
 app.log = log
+app.clientLogger=clientLogger
+function app.logContext(cmd)
+   return ClientLog.suffix(ClientLog.context(cmd:peername()))
+end
 app.peername = peername
 app.rcZonesT = rcZonesT
 app.rwDeviceT = rwDeviceT
@@ -886,6 +935,7 @@ local function cmsfunc(_ENV,relpath)
    response:setheader("X-Content-Type-Options","nosniff")
    response:setheader("Referrer-Policy","same-origin")
    if request:method()=="POST" and not app.checkCsrf(request) then response:senderror(403) return true end
+   _ENV.log=clientLogger(request)
    if host == serviceName or host==serverIP and onPremises then return adminDir(_ENV,relpath) end
    return zonesDir(_ENV,relpath, host, rcZonesT()[host])
 end

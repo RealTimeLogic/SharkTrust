@@ -39,9 +39,15 @@ if request:method()=="POST" then
          end
       end
       if not message then
-         local host=page.zname
+         local host,actor,clientLog=page.zname,request:session().name or "administrator",log
          local done=app.writeRedirect(response,"/users")
-         app.db.updateZone(page.zkey,"sso",config,function(ok) if ok then app.ssoClose(host) end done(ok) end)
+         app.db.updateZone(page.zkey,"sso",config,function(ok)
+            if ok then
+               app.ssoClose(host)
+               clientLog(false,"Updated setting sso-config for zone %s by %s",host,actor)
+            else clientLog(true,"Settings database write failed for action sso-config in zone %s",host) end
+            done(ok)
+         end)
          return
       end
    end

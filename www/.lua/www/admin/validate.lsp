@@ -139,7 +139,7 @@ if request:method()=="POST" then
                end) end
                if ok then session.registrationComplete=true end
                done(ok and 303 or 500,ok and nil or {error="Registration failed"})
-            end)
+            end,log)
             return
          else
             emitCredentialsForm(data.v,email)

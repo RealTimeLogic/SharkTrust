@@ -24,6 +24,13 @@ triggered it. Remove passwords, zone/device keys, private-key PEMs, Entra
 secrets, and tokens before sharing diagnostics. The **Certificate service**
 page shows the CA selection and pending retries.
 
+A `Registered <device>.<zone>` entry means the portal saved a new registration.
+Check DNS and certificate issuance separately. Client log entries end with
+the device's local address and the connection peer observed by the portal,
+for example `[device IP=192.168.1.50; WAN IP=203.0.113.20]`. For browser
+requests, the device IP is `unknown`. Behind a proxy, the WAN IP identifies
+the proxy. Scheduled certificate checks have no client address.
+
 ## Installation or startup failures
 
 | Symptom | Check and corrective action |
@@ -102,7 +109,7 @@ edit generated zone files because the portal will regenerate them.
 
 | Where the warning occurs | Check |
 | --- | --- |
-| Public portal hostname | Its A record, any published AAAA record, public TCP 80 reachability, selected CA/environment, and `Portal certificate ...` errors. Initial issuance can temporarily leave the fallback certificate in use. |
+| Public portal hostname | Its A record, any published AAAA record, public TCP 80 reachability, selected CA/environment, and `Certificate request error '<name>'` messages. Initial issuance can temporarily leave the fallback certificate in use. |
 | On-premises service hostname | Private mode does not request static HTTP-01 certificates. Follow the [HTTPS bootstrap options](on-premises.md#bootstrap-administration-and-trusted-https). |
 | Registered zone hostname | Public delegation, authoritative answers, DNS-01 TXT publication, and CA errors. The account email is delayed on a timer, not gated on certificate success. |
 | Device hostname | Confirm its DNS address, usable downloaded certificate/key, matching hostname, complete chain, and web-server reload. The portal may have renewed a certificate the device has not fetched. |

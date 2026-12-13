@@ -3,6 +3,7 @@ local session=request:session(true)
 local data=request:data()
 local preview=session.cleanupPreview
 local message
+local actor=session.name or "administrator"
 if request:method()=="POST" then
    if data.action=="preview" then
       local days=tonumber(data.days)
@@ -11,6 +12,7 @@ if request:method()=="POST" then
          preview={id=ba.b64urlencode(ba.rndbs(24)),zkey=page.zkey,cutoff=cutoff,expires=os.time()+300,
             devices=app.db.inactive(page.zkey,cutoff)}
          session.cleanupPreview=preview
+         log(false,"Previewed %d inactive device%s for zone %s by %s",#preview.devices,#preview.devices==1 and "" or "s",page.zname,actor)
       else message="Choose a whole number of days from 1 to 36500." end
    elseif data.action=="remove" then
       session.cleanupPreview=nil
@@ -21,9 +23,12 @@ if request:method()=="POST" then
       for _,device in ipairs(preview.devices) do keys[#keys+1]=device.dkey end
       local done=app.deferred(response,"/cleanup")
       -- Re-check activity in the transaction. Devices seen since preview survive.
-      app.deleteDevices(page.zname,page.zkey,keys,preview.cutoff,function(ok,count)
+      local zoneName,clientLog=page.zname,log
+      app.deleteDevices(zoneName,page.zkey,keys,preview.cutoff,function(ok,count)
+         if ok then clientLog(false,"Removed %d inactive device%s from zone %s by %s",count,count==1 and "" or "s",zoneName,actor)
+         else clientLog(true,"Inactive-device removal failed for zone %s by %s",zoneName,actor) end
          done(ok and 303 or 500,ok and nil or {error="Cleanup failed"})
-      end)
+      end,clientLog)
       return
    end
 end

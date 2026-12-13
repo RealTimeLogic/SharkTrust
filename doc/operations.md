@@ -156,7 +156,7 @@ stops migration instead of activating partial state; correct the reported
 source data and retry. The [storage reference](data-structures.md#legacy-import)
 lists the imported files.
 
-After schema version 1 exists, SQLite is authoritative. Old JSON files remain
+After the initial import, SQLite is authoritative. Old JSON files remain
 unchanged and are no longer live state. Do not edit them expecting to change the
 portal. To roll back to a JSON-based version, restore the complete pre-upgrade
 backup; retained JSON files do not include later activity.

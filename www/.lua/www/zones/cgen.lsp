@@ -11,6 +11,7 @@ response:setheader("Content-Disposition", 'attachment; filename="getzkey.ch"')
 response:setcontenttype("text/plain; charset=utf-8")
 
 local zkey=app.rcZonesT()[app.host(request)]
+log(false,"Generated getzkey.ch for zone %s by %s",page.zname,request:session().name or "administrator")
 
 
 

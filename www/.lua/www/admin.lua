@@ -20,7 +20,7 @@ local function cmsfunc(_ENV,relpath)
       authenticated=auth,
       csrf=app.csrf(request),
       link=link,
-      lsp=parseLspPage(path),
+      lsp=parseLspPage(path,log),
       menuT=menuT,
       title=pageT.title,
    }

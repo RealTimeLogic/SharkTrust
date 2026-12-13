@@ -42,25 +42,35 @@
         });
         cell.appendChild(table);
         if (data.canrem) {
-          const remove = document.createElement("button");
-          remove.className = "btn btn-danger";
-          remove.type = "button";
-          remove.textContent = "Remove device";
-          remove.addEventListener("click", async function () {
-            if (!window.confirm("Remove " + name + " and its certificate?")) return;
-            remove.disabled = true;
+          async function change(action) {
+            const archive = action === "archive";
+            const message = archive ?
+              "Archive " + name + " until reconnect? Its name stays reserved. DNS and certificate renewal resume on authenticated check-in." :
+              "Permanently delete " + name + " and its stored certificate? The device will need fresh enrollment.";
+            if (!window.confirm(message)) return;
+            const buttons = cell.querySelectorAll("button");
+            buttons.forEach(b => b.disabled = true);
             try {
               const result = await fetch("/rpc/deletedevice.lsp", {
-                method: "POST", body: new URLSearchParams({ name: name, csrf: csrf })
+                method: "POST", body: new URLSearchParams({ name, csrf, action })
               });
-              if (!result.ok || !(await result.json()).ok) throw new Error("Unable to remove device.");
-              ++sequence;
-              collapse();
-              row.remove();
-              portalToast.success("Device removed.");
-            } catch (error) { portalToast.error(error.message); remove.disabled = false; }
-          });
-          cell.appendChild(remove);
+              if (!result.ok || !(await result.json()).ok) throw new Error("Unable to update device.");
+              location.reload();
+            } catch (error) {
+              portalToast.error(error.message);
+              buttons.forEach(b => b.disabled = false);
+            }
+          }
+          function addAction(label, action, style) {
+            const button = document.createElement("button");
+            button.className = "btn " + style;
+            button.type = "button";
+            button.textContent = label;
+            button.addEventListener("click", () => change(action));
+            cell.appendChild(button);
+          }
+          if (!data.archived) addAction("Archive until reconnect", "archive", "btn-primary");
+          addAction("Delete permanently", "delete", "btn-danger");
         }
         details.appendChild(cell);
         row.after(details);

@@ -7,7 +7,7 @@ local zkey=app.rcZonesT()[zname]
 if not zkey then return response:sendredirect"manage" end
 
 if request:method() == "POST" and data.terminate == "yes" then
-  app.deleteZone(zname,app.writeRedirect(response,"/manage"))
+  app.deleteZone(zname,app.writeRedirect(response,"/manage"),log)
   return
 end
 

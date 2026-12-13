@@ -1,6 +1,6 @@
 local app=app -- Must be closure
 
-local function parseLspPage(name)
+local function parseLspPage(name,clientLog)
    local func
    local fp,err=io:open(name)
    if fp then
@@ -14,7 +14,7 @@ local function parseLspPage(name)
          if func then return func end
       end
    end
-   app.log(true,"parsing %s failed: %s",name,err)
+   (clientLog or app.log)(true,"parsing %s failed: %s",name,err)
    return function(env) env.response:senderror(500) end
 end
 -- Cache the template page.
