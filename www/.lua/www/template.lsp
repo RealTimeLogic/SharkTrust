@@ -7,6 +7,8 @@
   <title><?lsp=app.xssfilter(page.title)?> | SharkTrust</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/device-actions.css">
+  <script src="/assets/device-cleanup.js" defer></script>
   <script src="/rtl/jquery.js"></script>
 </head>
 <body>

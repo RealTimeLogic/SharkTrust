@@ -318,15 +318,6 @@ textarea { resize: vertical; }
 .table tbody tr:hover { background: var(--surface-raised); }
 .table.no-border th, .table.no-border td { border: 0; }
 
-.cleanup-card { max-width: 58rem; }
-.cleanup-date-field { max-width: 20rem; }
-.cleanup-result { margin-top: 1.25rem; }
-.cleanup-table-wrap { max-height: 24rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.cleanup-table-wrap .table { margin: 0; }
-.cleanup-table-wrap thead { position: sticky; top: 0; background: var(--surface-muted); }
-.cleanup-confirm { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--danger); border-radius: var(--radius-sm); background: var(--surface-muted); }
-.cleanup-confirm label { display: flex; gap: 0.65rem; align-items: flex-start; font-weight: 700; }
-.cleanup-confirm p { margin: 0.75rem 0 1rem 1.75rem; color: var(--muted); }
 .themebg { color: var(--text); background: var(--surface-raised); }
 
 .alert { padding: 0.9rem 1rem; border: 1px solid transparent; border-radius: var(--radius-sm); font-weight: 600; }

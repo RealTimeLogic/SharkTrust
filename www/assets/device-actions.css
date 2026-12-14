@@ -1,0 +1,148 @@
+/* Individual devices and multi-device cleanup use the same action hierarchy. */
+.device-toolbar, .device-actions, .device-editor, .cleanup-filter, .cleanup-summary, .cleanup-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+.device-toolbar, .cleanup-summary, .cleanup-confirm { justify-content: space-between; }
+.device-toolbar h2, .device-toolbar p { margin: 0; }
+.device-toolbar { margin-bottom: 1rem; }
+.card-header.device-toolbar { margin-bottom: 0; }
+.device-toolbar a { font-size: .9rem; font-weight: 600; }
+.device-badge {
+  display: inline-block;
+  margin-left: .6rem;
+  padding: .12rem .55rem;
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  color: var(--text-normal);
+  font-size: .8rem;
+  font-weight: 600;
+}
+.device-list button.info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .7rem;
+  width: auto;
+  min-height: 2rem;
+  padding: .35rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  background: transparent;
+  color: var(--text);
+  font-size: .88rem;
+  font-weight: 600;
+}
+.device-list button.info[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.device-list button.info .arrow { width: .55rem; height: .55rem; }
+.device-list button.info .darrow { margin-bottom: .25rem; }
+.device-list button.info .uarrow { margin-top: .25rem; }
+.device-list > .devtab > tr > td { vertical-align: middle; }
+.device-list > .devtab > tr > td:last-child:not([colspan]) { width: 1%; white-space: nowrap; }
+.device-list .device-details > td, #details.device-details > td {
+  padding: 1.15rem clamp(.8rem, 2vw, 1.6rem);
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+}
+.device-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(12rem,100%),1fr)); gap: 1rem 1.5rem; }
+.device-facts .device-field { min-width: 0; overflow-wrap: anywhere; font-size: .95rem; }
+.device-field strong { display: block; margin-bottom: .2rem; color: var(--muted); font-size: .8rem; }
+.device-field summary { cursor: pointer; color: var(--accent); }
+.device-editor { margin-top: 1rem; }
+.device-editor label { margin: 0; font-size: .86rem; color: var(--muted); }
+.device-editor input[type=text] { width: auto; flex: 1 1 14rem; max-width: 28rem; padding: .55rem .8rem; }
+.device-actions { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+.device-actions small { flex: 1 1 15rem; color: var(--text-normal); font-size: .9rem; }
+.device-actions .btn, .device-editor .btn { padding: .65rem 1rem; font-size: .9rem; box-shadow: none; }
+.device-actions .device-delete { color: var(--danger-hover); border: 1px solid var(--danger); background: transparent; }
+.device-actions .device-delete:hover { color: var(--danger-ink); background: var(--danger-hover); }
+
+.device-confirm {
+  width: min(30rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.device-confirm::backdrop { background: var(--overlay); }
+.device-confirm h2 { margin: 0; font-size: 1.3rem; line-height: 1.3; }
+.device-confirm p { margin: .85rem 0 1.4rem; color: var(--text-normal); }
+.device-confirm form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin: 0; }
+.device-confirm .btn { padding: .7rem 1.1rem; font-size: .95rem; }
+.device-confirm .device-cancel { color: var(--text); background: var(--surface-raised); }
+.device-confirm .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+
+dialog:has(.device-cleanup) { width: min(850px, calc(100vw - 2rem)); }
+.device-cleanup { min-width: 0; }
+.device-cleanup fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.device-cleanup legend { padding: 0; font-weight: 700; font-size: 1.1rem; }
+.device-cleanup label { margin: 0; cursor: pointer; }
+.device-cleanup small { display: block; font-size: .88rem; line-height: 1.5; color: var(--muted); font-weight: 400; }
+.cleanup-modes { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(17rem,100%),1fr)); gap: .85rem; margin: 1rem 0; }
+.cleanup-modes label, .cleanup-confirm label { display: flex; align-items: flex-start; gap: .7rem; }
+.cleanup-modes label {
+  padding: 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+.cleanup-modes label:hover { border-color: var(--muted); }
+.cleanup-modes label:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.cleanup-modes label:has([value=delete]:checked) { border-color: var(--danger); background: var(--alert-danger-bg); }
+.cleanup-modes strong { display: block; margin-bottom: .25rem; }
+.cleanup-modes :checked + span strong { color: var(--accent-hover); }
+.cleanup-modes [value=delete]:checked + span strong { color: var(--danger-hover); }
+.device-cleanup :is(input[type=radio], input[type=checkbox]) {
+  flex: none;
+  width: 1.08rem;
+  height: 1.08rem;
+  padding: 0;
+  margin: .2rem 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.device-cleanup input[value=delete], .device-cleanup .cleanup-danger input { accent-color: var(--danger); }
+.cleanup-danger { padding: 1rem; background: var(--alert-danger-bg); color: var(--alert-danger-text); border-radius: var(--radius-sm); }
+.cleanup-delete[hidden] { display: none; }
+.device-cleanup .cleanup-scope { display: flex; gap: .7rem; align-items: flex-start; margin-top: 1rem; }
+.device-cleanup .cleanup-scope strong { display: block; }
+.cleanup-filter { align-items: flex-end; margin: 1.2rem 0 .55rem; }
+.cleanup-filter label { font-weight: 600; font-size: .92rem; }
+.cleanup-filter .form-control { display: block; margin: .4rem 0 0; width: 14rem; max-width: 100%; height: 2.85rem; }
+.device-cleanup .btn { min-height: 2.85rem; padding: .7rem 1.25rem; font-size: .95rem; }
+.device-cleanup .btn:disabled { cursor: not-allowed; opacity: .52; box-shadow: none; }
+.cleanup-status:not(:empty) { margin-top: 1rem; padding: .8rem 1rem; background: var(--surface-muted); border-radius: var(--radius-sm); font-size: .92rem; }
+.cleanup-status.cleanup-error { color: var(--alert-danger-text); background: var(--alert-danger-bg); }
+.cleanup-summary { padding: 1.15rem 0 .65rem; }
+.cleanup-scroll { max-height: min(40vh,24rem); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.cleanup-scroll table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.cleanup-scroll thead { position: sticky; top: 0; background: var(--surface-muted); z-index: 1; }
+.cleanup-scroll th, .cleanup-scroll td { vertical-align: middle; padding: .6rem .85rem; text-align: left; border-bottom: 1px solid var(--border); }
+.cleanup-scroll th:first-child { width: 1%; }
+.cleanup-scroll tbody tr:hover { background: var(--surface-raised); }
+.cleanup-confirm { margin-top: 1rem; }
+.cleanup-confirm label { font-size: .92rem; font-weight: 500; flex: 1 1 17rem; }
+@media(max-width: 40rem) {
+  .cleanup-filter label, .cleanup-filter .form-control, .device-cleanup .btn, .device-actions .btn { width: 100%; }
+}
+@media (max-width: 48rem) {
+  .table.device-list { display: block; min-width: 0; }
+  .device-list > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .device-list > .devtab { display: block; }
+  .device-list > .devtab > tr { display: grid; grid-template-columns: minmax(0,1fr) auto; border-bottom: 1px solid var(--border); }
+  .device-list > .devtab > tr > td { min-width: 0; border: 0; padding: .4rem; overflow-wrap: anywhere; }
+  .device-list > .devtab > tr > td.name { padding-top: .75rem; padding-bottom: 0; font-weight: 600; }
+  .device-list > .devtab > tr > td:nth-child(2) { grid-row: 2; color: var(--muted); font-size: .85rem; padding-bottom: .75rem; }
+  .device-list > .devtab > tr > td:last-child:not([colspan]) { width: auto; grid-area: 1 / 2 / 3 / 3; align-self: center; }
+  .device-list > .devtab > .device-details > td { grid-column: 1 / -1; padding: 1rem .65rem; }
+  .device-list button.info { gap: .45rem; padding: .5rem; }
+  .device-badge { margin-left: .25rem; }
+}
+@media (max-width: 40rem) {
+  .cleanup-scroll th, .cleanup-scroll td { padding: .55rem .4rem; }
+}

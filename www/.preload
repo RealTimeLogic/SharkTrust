@@ -48,7 +48,7 @@ local function rZonesT() return db.zones() end
 local rcZonesT=rZonesT
 local function rwZoneT(zkey) return db.zone(zkey) end
 local function rwDeviceT(dkey) return db.device(dkey) end
-local function rwWanT(zkey,includeArchived) return db.wan(zkey,includeArchived) end
+local function rwWanT(zkey) return db.wan(zkey) end
 local function rDevCert(dkey) return store.read(dkey,true) end
 local function wDevCert(dkey,key,cert) return store.write(dkey,key,cert,true) end
 local function rmDevice(dkey) store.remove(dkey,true) end
@@ -522,13 +522,13 @@ local function deleteZone(zname,done,clientLog)
       done(ok)
    end)
 end
-local function deleteDevices(zname,zkey,keys,cutoff,done,clientLog)
+local function changeDevices(zname,zkey,selected,mode,cutoff,done,clientLog)
    local log=clientLog or log
-   db.deleteDevices(zkey,keys,cutoff,function(ok,devices)
+   db.changeDevices(zkey,selected,mode,cutoff,function(ok,devices)
       if ok and not closing then
          for _,device in ipairs(devices) do
             certificates.cancel(device.name.."."..zname)
-            rmDevice(device.dkey)
+            if mode=="delete" or mode=="deleteArchived" then rmDevice(device.dkey) end
          end
          updateZone(zkey,zname,false,log)
          if not cutoff then
@@ -540,9 +540,9 @@ local function deleteDevices(zname,zkey,keys,cutoff,done,clientLog)
    end)
 end
 local function deleteDevice(zname,zkey,dname,dkey,done,clientLog)
-   deleteDevices(zname,zkey,{dkey},nil,done,clientLog)
+   changeDevices(zname,zkey,{{dkey=dkey}},"delete",nil,done,clientLog)
 end
-app.deleteDevices=deleteDevices
+app.changeDevices=changeDevices
 function app.archiveDevice(zname,zkey,dname,dkey,done,log)
    db.archive(zkey,dkey,function(ok)
       if ok and not closing then
@@ -750,9 +750,8 @@ local function checkIn(cmd,hT,zkey,zoneT,done,nameOnly)
    if not nameOnly then
       ip=getAndCheckIp(cmd,hT,device.ip)
       if not ip then return end
-   elseif tonumber(device.archived)==0 then
-      return done(ba.socket.req2sock(cmd),dkey,device.name,zoneT.zname)
    end
+   -- Even a name-only check-in must refresh activity before pending cleanup.
    local log=clientLogger(cmd,ip or device.ip)
    local wan,zname=peername(cmd),zoneT.zname
    local dns=getDnsType(hT)

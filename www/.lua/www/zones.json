@@ -42,7 +42,7 @@
         },
         "cleanup": {
             "path": "cleanup.lsp",
-            "title": "Inactive devices",
+            "title": "Remove Inactive Devices",
             "role": "operator"
         },
         "sso": {
@@ -64,7 +64,7 @@
         },
         {
             "link": "manage",
-            "name": "Manage"
+            "name": "Manage Devices"
         },
         {
             "link": "settings",
@@ -83,7 +83,7 @@
         },
         {
             "link": "cleanup",
-            "name": "Inactive devices",
+            "name": "Remove Inactive Devices",
             "role": "operator"
         }
     ]

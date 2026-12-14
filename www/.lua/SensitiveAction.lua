@@ -55,33 +55,38 @@ function M.validCsrf(session,supplied)
    return constantTimeEquals(M.csrf(session),supplied)
 end
 
-function M.createCleanupPreview(session,zid,cutoff,devices,now)
-   now=now or os.time()
-   local eligible={}
-   for _,device in ipairs(devices) do eligible[tostring(device.did)]=true end
+-- Bind the deletion scope to the preview. An archived-only preview cannot be broadened.
+function M.validCleanupMode(mode)
+   return mode=="archive" or mode=="delete" or mode=="deleteArchived"
+end
+
+-- Keep device identities on the server. Selection is one bit per preview row.
+function M.createCleanupPreview(session,zid,cutoff,mode,devices,now)
    local preview={
-      id=ba.b64urlencode(ba.rndbs(24)),
-      zid=zid,
-      cutoff=cutoff,
-      eligible=eligible,
-      expires=now+CLEANUP_PREVIEW_TTL
+      id=ba.b64urlencode(ba.rndbs(24)), zid=zid, cutoff=cutoff,
+      mode=mode, devices=devices, expires=(now or os.time())+CLEANUP_PREVIEW_TTL
    }
    state(session).cleanupPreview=preview
    return preview.id,preview.expires
 end
 
-function M.consumeCleanupPreview(session,id,zid,now)
-   now=now or os.time()
+function M.consumeCleanupPreview(session,zid,data,now)
    local value=state(session)
    local preview=value.cleanupPreview
-   value.cleanupPreview=nil
-   if type(preview) ~= "table" or type(preview.id) ~= "string" or
-      type(preview.expires) ~= "number" or preview.expires < now or
-      type(preview.eligible) ~= "table" or preview.zid ~= zid or
-      not constantTimeEquals(preview.id,id) then
+   local bits=data.selected
+   if not preview or preview.zid~=zid or preview.expires<=(now or os.time()) or
+      not constantTimeEquals(preview.id,data.previewId) or
+      not M.validCleanupMode(data.mode) or
+      data.mode~=preview.mode or data.acknowledge~=preview.mode or
+      type(bits)~="string" or #bits~=#preview.devices or bits:find("[^01]") or not bits:find("1") then
       return nil
    end
-   return preview.cutoff,preview.eligible
+   value.cleanupPreview=nil
+   local selected={}
+   for i,device in ipairs(preview.devices) do
+      if bits:sub(i,i)=="1" then selected[#selected+1]=device end
+   end
+   return preview.cutoff,selected
 end
 
 function M.begin(session,purposeName,now)

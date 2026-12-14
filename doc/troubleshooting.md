@@ -158,7 +158,7 @@ Do not assume a lost message will be redelivered automatically.
 
 | Symptom | Check and action |
 | --- | --- |
-| `No Devices` on the public zone page | Discovery is filtered by the source address seen by the portal. Sign in and open **Manage** to check all registrations; VPNs/proxies or direct on-premises connections can affect the grouping. |
+| `No Devices` on the public zone page | Discovery is filtered by the source address seen by the portal. Sign in and open **Manage Devices** to check all registrations; VPNs/proxies or direct on-premises connections can affect the grouping. |
 | Device link resolves but cannot connect | Check the published address, local routing, firewall, listener port, and whether a resolver blocks public names with private addresses. A certificate does not create network reachability. |
 | `Forbidden` | Confirm the portal hostname and zone credential. A device key from another zone cannot be reused. |
 | `Unknown` | The registration no longer exists. Register once and persist the replacement key. |

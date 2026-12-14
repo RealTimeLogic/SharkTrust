@@ -30,24 +30,36 @@
         details.className = "device-details";
         const cell = document.createElement("td");
         cell.colSpan = 3;
-        const table = document.createElement("table");
-        table.className = "table";
+        const facts = document.createElement("div");
+        facts.className = "device-facts";
         [
-          ["Last access", new Date(data.atime * 1000).toLocaleString()],
+          ["Last contact", new Date(data.atime * 1000).toLocaleString()],
           ["Certificate expires", data.exptime ? new Date(data.exptime * 1000).toLocaleString() : "Not issued"],
           ["Details", data.info || "Not provided"]
         ].forEach(function (values) {
-          const entry = table.insertRow();
-          values.forEach(function (value) { entry.insertCell().textContent = value; });
+          const entry = document.createElement("div");
+          entry.className = "device-field";
+          const label = document.createElement("strong");
+          label.textContent = values[0];
+          entry.append(label, values[1]);
+          facts.append(entry);
         });
-        cell.appendChild(table);
+        cell.append(facts);
         if (data.canrem) {
+          const actions = document.createElement("div");
+          actions.className = "device-actions";
+          const note = document.createElement("small");
+          note.textContent = data.archived ? "Archived until authenticated check-in." :
+            "Archiving reserves the name. The device returns automatically on authenticated check-in.";
+          actions.append(note);
+          cell.append(actions);
           async function change(action) {
             const archive = action === "archive";
+            const title = archive ? "Archive " + name + "?" : "Permanently delete " + name + "?";
             const message = archive ?
-              "Archive " + name + " until reconnect? Its name stays reserved. DNS and certificate renewal resume on authenticated check-in." :
-              "Permanently delete " + name + " and its stored certificate? The device will need fresh enrollment.";
-            if (!window.confirm(message)) return;
+              "The name stays reserved. DNS and certificate renewal resume when the device checks in with its saved credential." :
+              "This removes the registration and stored certificate. It cannot be undone. The device must enroll again.";
+            if (!await deviceActionDialog(title, message, action)) return;
             const buttons = cell.querySelectorAll("button");
             buttons.forEach(b => b.disabled = true);
             try {
@@ -67,10 +79,10 @@
             button.type = "button";
             button.textContent = label;
             button.addEventListener("click", () => change(action));
-            cell.appendChild(button);
+            actions.append(button);
           }
           if (!data.archived) addAction("Archive until reconnect", "archive", "btn-primary");
-          addAction("Delete permanently", "delete", "btn-danger");
+          addAction("Delete permanently", "delete", "device-delete");
         }
         details.appendChild(cell);
         row.after(details);

@@ -154,14 +154,12 @@ function M.open(home,profile,admin,done)
       if value then value.atime=tonumber(value.atime) end
       return value
    end
-   function api.wan(zkey,includeArchived)
-      local result,archived={},{}
-      local filter=includeArchived and "" or " AND archived=0"
-      for _,d in ipairs(read("SELECT name,ip,wan,archived FROM devices WHERE zkey="..quote(zkey)..filter)) do
+   function api.wan(zkey)
+      local result={}
+      for _,d in ipairs(read("SELECT name,ip,wan FROM devices WHERE archived=0 AND zkey="..quote(zkey))) do
          result[d.wan]=result[d.wan] or {} result[d.wan][d.name]=d.ip
-         if tonumber(d.archived)==1 then archived[d.name]=true end
       end
-      return result,archived
+      return result
    end
    function api.createZone(name,uname,ha1,callback)
       api.write(function(c)
@@ -215,16 +213,22 @@ function M.open(home,profile,admin,done)
          exec(c,"INSERT OR REPLACE INTO certificates VALUES("..quote(profile)..","..quote(dkey)..","..quote(expires)..")")
       end,callback)
    end
-   function api.deleteDevices(zkey,keys,cutoff,callback)
+   function api.changeDevices(zkey,devices,mode,cutoff,callback)
       api.write(function(c)
-         local removed={}
-         for _,dkey in ipairs(keys) do
-            local row=one(c,"SELECT * FROM devices WHERE zkey="..quote(zkey).." AND dkey="..quote(dkey))
-            if row and (not cutoff or tonumber(row.atime)<cutoff) then
-               exec(c,"DELETE FROM devices WHERE dkey="..quote(dkey)) removed[#removed+1]=row
+         assert(mode=="archive" or mode=="delete" or mode=="deleteArchived")
+         local changed={}
+         for _,item in ipairs(devices) do
+            local where=" WHERE zkey="..quote(zkey).." AND dkey="..quote(item.dkey)
+            if mode=="deleteArchived" then where=where.." AND archived=1" end
+            local row=one(c,"SELECT * FROM devices"..where)
+            if row and (not cutoff or (tonumber(row.atime)<cutoff and row.atime==item.atime
+               and row.archived==item.archived)) and (mode~="archive" or tonumber(row.archived)==0) then
+               local change=mode=="archive" and "UPDATE devices SET archived=1" or "DELETE FROM devices"
+               assert(exec(c,change..where)==1)
+               changed[#changed+1]=row
             end
          end
-         return removed
+         return changed
       end,callback)
    end
    function api.deleteZone(zkey,callback)
@@ -254,10 +258,10 @@ function M.open(home,profile,admin,done)
    function api.deleteUser(zkey,name,callback)
       api.write(function(c) exec(c,"DELETE FROM users WHERE zkey="..quote(zkey).." AND name="..quote(name)) end,callback)
    end
-   function api.inactive(zkey,cutoff)
-      local values=read("SELECT dkey,name,ip,atime FROM devices WHERE zkey="..quote(zkey).." AND atime<"..assert(tonumber(cutoff)).." ORDER BY name")
-      for _,d in ipairs(values) do d.atime=tonumber(d.atime) end
-      return values
+   function api.inactive(zkey,cutoff,mode)
+      local filter=mode=="deleteArchived" and " AND archived=1" or ""
+      return read("SELECT dkey,name,ip,atime,archived FROM devices WHERE zkey="..quote(zkey)..
+         " AND atime<"..assert(tonumber(cutoff))..filter.." ORDER BY atime,name")
    end
    writer:run(function()
       local ok,err=pcall(function()

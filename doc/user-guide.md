@@ -131,16 +131,16 @@ Keep your own zone's header private; the bundled test header is intentionally pu
 
 The zone's **Devices** page lists devices with the same source address as your
 browser, as seen by the portal. For a public portal this commonly groups devices
-behind the same router. **Manage**, available after sign-in, lists all devices
-in the zone grouped by their observed source address.
+behind the same router. After sign-in, **Manage Devices** groups devices in
+the zone by their observed source address. Both lists hide archived devices.
 
 This grouping is a discovery convenience, not proof of membership in a private
 network. VPNs, shared Internet gateways, and proxies can change which devices
 appear. On premises, a direct browser connection and a device connection may
-have different source addresses. Use **Manage** to inspect all registrations.
+have different source addresses. Use **Manage Devices** to see devices across networks.
 The device web server still needs its own authentication and access rules.
 
-Expand **Details** to see the last address/certificate contact, certificate
+Expand **Details** to see the last contact time, certificate
 expiration, and device description. These values describe portal records, not
 a continuous health check or proof that the device installed the latest certificate.
 Operators and administrators have two options in **Details**.
@@ -159,14 +159,26 @@ Neither action revokes an issued certificate or erases keys on the device.
 
 ### Clean up inactive devices
 
-Devices are not automatically deleted after 90 days. Open **Inactive devices**,
-enter a whole number of days from 1 to 36500 (initially 90), and select
-**Preview devices**. Review the list before acknowledging removal.
+Operators and administrators can open **Remove Inactive Devices** from the
+menu or **Manage Devices**. The default is **Archive until reconnect**.
+Set the number of inactive days (1 to 36500, initially 90) and select
+**Preview inactive devices**. Reaching the cutoff alone changes nothing.
 
-A preview expires after five minutes. Removal rechecks activity and retains
-devices that contacted the portal after the preview. An old preview or expired
-session requires a fresh preview. Cleanup permanently deletes the selected registrations, including
-any archived devices in the confirmed list.
+Clear the boxes for devices you want to keep unchanged, acknowledge the
+selection, and select **Archive**. Already archived devices are skipped.
+Each archived device returns automatically on its next authenticated check-in.
+
+To retire devices, choose **Delete permanently**. Select **Only archived
+devices** to limit the preview to archived devices that meet the inactivity
+threshold. The portal measures inactivity from the last device contact.
+Leave the box clear to include all eligible devices, including archived ones.
+Permanent deletion also removes stored certificate files.
+Review the names and IP addresses, acknowledge the warning, and confirm
+permanent deletion. Issued certificates are not revoked.
+
+Previews expire after five minutes. The portal skips devices that check in or
+change archive status after the preview. Changing the action, archive filter
+or cutoff requires a new preview.
 
 ## Add users and assign roles
 
