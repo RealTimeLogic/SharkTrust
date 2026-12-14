@@ -89,7 +89,7 @@ the lookup itself and does not require IPv6 records for your domain.
    in private storage. The portal sends this notice after a short delay; it is
    not proof that certificate issuance has completed.
 6. Open `https://devices.example.com/` after DNS and certificate provisioning
-   complete. Sign in with the zone-owner account using **Login**.
+   complete. Select **Sign in** and use the zone-owner account.
 
 The account email includes the zone's HTTPS address and its **64-character
 hexadecimal zone key**. You need that key for client enrollment and owner
@@ -98,7 +98,7 @@ to inspect [certificate and DNS status](troubleshooting.md#certificate-warnings)
 
 ## Connect your first device
 
-Open **Client integration** while signed in as the owner or a zone administrator.
+Open **Generate C Code** while signed in as the owner or a zone administrator.
 The portal sends a verification code to the **zone owner's** mailbox. Enter the
 code in the initiating session to download `getzkey.ch`, the generated C header
 containing the zone credential. Alternatively, **Settings** offers email
@@ -129,7 +129,7 @@ Keep your own zone's header private; the bundled test header is intentionally pu
 
 ## Find and manage devices
 
-The zone's **Devices** page lists devices with the same source address as your
+The zone's **Available Devices** page lists devices with the same source address as your
 browser, as seen by the portal. For a public portal this commonly groups devices
 behind the same router. After sign-in, **Manage Devices** groups devices in
 the zone by their observed source address. Both lists hide archived devices.
@@ -183,7 +183,7 @@ or cutoff requires a new preview.
 ## Add users and assign roles
 
 The zone owner and portal administrator have administrative access. A zone
-administrator can open **Users and sign-in** to add or update other users:
+administrator can open **Manage Users** to add or update other users:
 
 | Role | Permissions |
 | --- | --- |
@@ -209,7 +209,7 @@ Register a single-tenant Web application in Microsoft Entra, using
 hostname, not the central service hostname. The zone must already have working
 HTTPS and the portal needs outbound access to Microsoft endpoints.
 
-In **Users and sign-in**, enable Microsoft Entra sign-in and save:
+In **Manage Users**, enable Microsoft Entra sign-in and save:
 
 | Field | Type and requirement |
 | --- | --- |
@@ -225,13 +225,13 @@ come from SharkTrust. A local account remains usable when it has a saved local
 password, even if Entra is unavailable. Keep the owner's recovery details.
 
 The portal emails the owner about client-secret expiration or rejection.
-Replace the secret in **Users and sign-in** before it expires; the saved date
+Replace the secret in **Manage Users** before it expires; the saved date
 drives reminders and must match the date at Microsoft. Secrets are not returned
 in forms. Protect database backups because they contain this service credential.
 
 ## Recover access
 
-On the zone's **Login** page, select **Forgot account?**. Enter the owner's email
+On the zone's **Sign in** page, select **Forgot account?**. Enter the owner's email
 address, then provide the emailed security code, the saved zone key, and a new
 matching password. The code expires after ten minutes or five failed attempts.
 This flow resets the original owner account, not an added user's password.

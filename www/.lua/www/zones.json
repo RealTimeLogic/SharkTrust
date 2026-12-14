@@ -7,7 +7,7 @@
         },
         "login": {
             "path": "login.lsp",
-            "title": "SharkTrust Login",
+            "title": "Sign in",
             "nologin": true
         },
         "manage": {
@@ -37,7 +37,7 @@
         },
         "users": {
             "path": "users.lsp",
-            "title": "Users and sign-in",
+            "title": "Manage Users",
             "role": "admin"
         },
         "cleanup": {
@@ -54,17 +54,22 @@
     "menu": [
         {
             "link": ".",
-            "name": "Devices",
-            "visible": true
-        },
-        {
-            "link": "login",
-            "name": "Login",
+            "name": "Available Devices",
             "visible": true
         },
         {
             "link": "manage",
             "name": "Manage Devices"
+        },
+        {
+            "link": "cleanup",
+            "name": "Remove Inactive Devices",
+            "role": "operator"
+        },
+        {
+            "link": "users",
+            "name": "Manage Users",
+            "role": "admin"
         },
         {
             "link": "settings",
@@ -73,18 +78,8 @@
         },
         {
             "link": "cgen",
-            "name": "Client integration",
+            "name": "Generate C Code",
             "role": "admin"
-        },
-        {
-            "link": "users",
-            "name": "Users and sign-in",
-            "role": "admin"
-        },
-        {
-            "link": "cleanup",
-            "name": "Remove Inactive Devices",
-            "role": "operator"
         }
     ]
 }

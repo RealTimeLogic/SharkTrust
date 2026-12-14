@@ -20,7 +20,7 @@
   font-size: .8rem;
   font-weight: 600;
 }
-.device-list button.info {
+.devtab button.info {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -35,10 +35,10 @@
   font-size: .88rem;
   font-weight: 600;
 }
-.device-list button.info[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
-.device-list button.info .arrow { width: .55rem; height: .55rem; }
-.device-list button.info .darrow { margin-bottom: .25rem; }
-.device-list button.info .uarrow { margin-top: .25rem; }
+.devtab button.info[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.devtab button.info .arrow { width: .55rem; height: .55rem; }
+.devtab button.info .darrow { margin-bottom: .25rem; }
+.devtab button.info .uarrow { margin-top: .25rem; }
 .device-list > .devtab > tr > td { vertical-align: middle; }
 .device-list > .devtab > tr > td:last-child:not([colspan]) { width: 1%; white-space: nowrap; }
 .device-list .device-details > td, #details.device-details > td {
@@ -77,7 +77,6 @@
 .device-confirm .device-cancel { color: var(--text); background: var(--surface-raised); }
 .device-confirm .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
-dialog:has(.device-cleanup) { width: min(850px, calc(100vw - 2rem)); }
 .device-cleanup { min-width: 0; }
 .device-cleanup fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
 .device-cleanup legend { padding: 0; font-weight: 700; font-size: 1.1rem; }
@@ -140,7 +139,7 @@ dialog:has(.device-cleanup) { width: min(850px, calc(100vw - 2rem)); }
   .device-list > .devtab > tr > td:nth-child(2) { grid-row: 2; color: var(--muted); font-size: .85rem; padding-bottom: .75rem; }
   .device-list > .devtab > tr > td:last-child:not([colspan]) { width: auto; grid-area: 1 / 2 / 3 / 3; align-self: center; }
   .device-list > .devtab > .device-details > td { grid-column: 1 / -1; padding: 1rem .65rem; }
-  .device-list button.info { gap: .45rem; padding: .5rem; }
+  .devtab button.info { gap: .45rem; padding: .5rem; }
   .device-badge { margin-left: .25rem; }
 }
 @media (max-width: 40rem) {

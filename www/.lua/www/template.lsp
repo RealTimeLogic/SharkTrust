@@ -23,7 +23,7 @@
       <nav><ul class="nav-list">
 <?lsp
 for _,item in ipairs(page.menuT or {}) do
-   if ((page.authenticated and item.link~="login") or (not page.authenticated and item.visible)) and
+   if (page.authenticated or item.visible) and
       (not item.role or app.authorized(request,page.zkey,item.role)) then
       local active=item.link==page.link
       response:write('<li class="nav-item"><a class="nav-link',active and ' is-active' or '',

@@ -12,7 +12,7 @@
         },
         "login": {
             "path": "login.lsp",
-            "title": "SharkTrust Login",
+            "title": "Sign in",
             "nologin": true
         },
         "manage": {
@@ -42,11 +42,6 @@
         {
             "link": ".",
             "name": "Register",
-            "visible": true
-        },
-        {
-            "link": "login",
-            "name": "Sign in",
             "visible": true
         },
         {
