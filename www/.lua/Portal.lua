@@ -1,7 +1,9 @@
 -- Browser helpers share authorization with the direct RPC endpoints.
 local M={}
 function M.install(app)
-   local MicrosoftSSO=app.io:dofile(".lua/MicrosoftSSO.lua")
+   local function initSSO(config,options)
+      return require"oauth2/entra".init(config,options)
+   end
    function app.deferred(response,location)
       local deferred=response:deferred()
       return function(status,body)
@@ -45,7 +47,7 @@ function M.install(app)
       if not zone or not zone.sso or not zone.sso.enabled then return nil,"Single sign-on is not enabled" end
       local config=zone.sso
       config.redirect_uri="https://"..host.."/sso"
-      local ok,value=pcall(MicrosoftSSO.init,config,{
+      local ok,value=pcall(initSSO,config,{
          context=app.logContext,
          log=function(message) app.log(true,"SSO %s: %s",host,message) end,
          notify=function(event)
@@ -57,7 +59,7 @@ function M.install(app)
                if not sent then app.log(true,"SSO notification email failed for %s: %s",host,msg) end
             end)
          end})
-      if not ok then return nil,"Single sign-on configuration is invalid" end
+      if not ok or not value then return nil,"Single sign-on configuration is invalid" end
       cache[host]=value
       return value
    end

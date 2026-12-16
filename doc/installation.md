@@ -163,8 +163,10 @@ dependencies and restart DNS.
 
 Obtain a trusted Linux x86-64 Mako release archive containing `mako` and its
 matching `mako.zip` at the archive root. You need BAS 6375 or newer and current
-resources with the ACME engine and ARI APIs; the version number alone is not
-sufficient. When building Mako from source, compile BAS with
+resources with the ACME engine and ARI APIs. For Microsoft Entra sign-in,
+check that `mako.zip` includes `.lua/oauth2.lua`, `.lua/oauth2/oidc.lua` and
+`.lua/oauth2/entra.lua` before updating the portal.
+When building Mako from source, compile BAS with
 `BA_ENABLE_TLS_TOOLS=1` so the portal can export the certificate and private
 key in the binary format used by SharkSSL clients. The installer verifies
 that export with a temporary in-memory key and certificate before deployment.
