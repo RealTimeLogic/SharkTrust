@@ -53,7 +53,7 @@ function M.create(home,settings,email)
           not settings.directoryUrl and not settings.productionUrl and not settings.stagingUrl and old.production==service.production) then
          account={key=old.key,url=old.url or old.id,directoryUrl=service.directoryUrl,email=email}
       else
-         account={email=email,key=assert(ba.create.key{key="ecc",curve="SECP256R1"})}
+         account={email=email,key=assert(ba.create.key{key="ecc",curve="SECP384R1"})}
       end
       assert(rw.json(home,accountPath,account),"Cannot save ACME account")
    end

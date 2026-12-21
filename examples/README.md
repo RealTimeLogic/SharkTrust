@@ -6,6 +6,11 @@ the certificate through the configured ACME certificate authority (CA). These
 clients download the certificate and private key over an authenticated TLS
 connection. They do not implement ACME themselves.
 
+When you configure your own portal, keep the [P-384 default for new certificate keys](../doc/portal.md#which-key-does-the-curve-setting-change).
+Your device needs to support the key it receives. The portal keeps its
+ACME account key, so the device only needs the certificate and its matching
+private key to serve HTTPS.
+
 Use the OpenSSL examples below to fetch credentials for an existing web server.
 The [Minnow Server example](#minnow-server-example) also runs an HTTPS server and
 installs downloaded credentials in memory. These are small integration examples;

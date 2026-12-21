@@ -123,12 +123,26 @@ supported until a portal administrator is saved with `-credentials` below.
 | `acme.importLegacy` | boolean | Optional, automatic matching only | Set `true` once to associate unassigned legacy PEM files with the selected profile after verifying their origin. |
 | `acme.rsa` | boolean | Optional, `false` | Use RSA for newly generated certificate keys instead of ECC. Existing keys are retained. |
 | `acme.bits` | integer | Optional, `2048` | RSA key size in bits, when `rsa=true`; must be supported by the runtime. |
-| `acme.curve` | string | Optional, `"SECP384R1"` | ECC curve for new certificate keys; must be supported by the runtime. |
+| `acme.curve` | string | Optional, `"SECP384R1"` | Curve for new elliptic curve certificate keys. Keep P-384 unless your CA or devices require a different supported curve. |
 
 Browser sessions expire after 30 minutes of inactivity. Forms, device deletion
 and logout use session-bound tokens to prevent cross-site request forgery (CSRF).
 Password recovery requires the email
 code and zone key; the code expires after ten minutes or five failed attempts.
+
+### Which key does the curve setting change?
+
+Keep the recommended P-384 default for new portal and device certificates.
+`settings.acme.curve` applies when SharkTrust generates a new certificate
+key. SharkTrust reuses saved keys. For public certificates, check with
+your provider that browsers trust the full chain, including the root
+and intermediate authorities.
+
+SharkTrust signs requests to the certificate authority with a separate
+[ACME account key](https://realtimelogic.com/ba/doc/en/lua/acme.html#account-and-certificate-keys).
+New accounts use P-384 and sign with ES384. Check that your CA accepts
+ES384. A saved P-256 account continues to sign with ES256, even when the
+portal requests a P-384 certificate.
 
 ## Select another certificate authority
 
@@ -138,7 +152,8 @@ Set an HTTPS ACME directory URL supplied by your CA, then restart Mako:
 -- Merge into settings; replace the example URL with your CA's directory.
 settings.acme={
    production=true,
-   directoryUrl="https://ca.example.com/acme/directory"
+   directoryUrl="https://ca.example.com/acme/directory",
+   curve="SECP384R1" -- Recommended default for new certificate keys
 }
 ```
 
